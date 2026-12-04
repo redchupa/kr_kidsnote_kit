@@ -115,11 +115,19 @@ class KidsnoteKitConfigFlow(ConfigFlow, domain=DOMAIN):
             except BackupError:
                 errors[CONF_CHILD_IDS] = "invalid_child_ids"
 
+            # Path.resolve()/is_dir() touch the disk, so keep them off the event loop.
             try:
-                resolved = resolve_archive_dir(self.hass, archive_dir)
+                resolved = await self.hass.async_add_executor_job(
+                    resolve_archive_dir, self.hass, archive_dir
+                )
             except BackupError:
                 errors[CONF_ARCHIVE_DIR] = "invalid_archive_dir"
                 resolved = None
+            archive_exists = bool(
+                archive_dir
+                and resolved
+                and await self.hass.async_add_executor_job(resolved.is_dir)
+            )
 
             if not errors:
                 has_creds = bool((username and password) or session_cookie)
@@ -129,7 +137,7 @@ class KidsnoteKitConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                     if err:
                         errors["base"] = err
-                elif not (archive_dir and resolved and resolved.is_dir()):
+                elif not archive_exists:
                     # Allow offline viewer mode if an existing archive folder is given,
                     # otherwise require login or session_cookie.
                     errors["base"] = "missing_credentials"
@@ -285,9 +293,31 @@ class KidsnoteKitOptionsFlow(OptionsFlow):
                 errors[CONF_CHILD_IDS] = "invalid_child_ids"
 
             try:
-                resolve_archive_dir(self.hass, archive_dir)
+                await self.hass.async_add_executor_job(
+                    resolve_archive_dir, self.hass, archive_dir
+                )
             except BackupError:
                 errors[CONF_ARCHIVE_DIR] = "invalid_archive_dir"
+
+            new_username = str(user_input.get(CONF_USERNAME, "") or "").strip()
+            login_changed = bool(new_password or new_cookie) or new_username != str(
+                current.get(CONF_USERNAME, "") or ""
+            ).strip()
+            if not errors and login_changed:
+                # Only check with Kidsnote when the login actually changed, so
+                # editing other options never sends extra requests.
+                # Check whichever login was just changed: a new cookie on its own,
+                # otherwise the ID/password pair.
+                if new_cookie:
+                    check = ("", "", new_cookie)
+                else:
+                    check = (new_username, new_password or current.get(CONF_PASSWORD, ""), "")
+                if check[2] or (check[0] and check[1]):
+                    err = await self.hass.async_add_executor_job(
+                        _validate_credentials_sync, *check
+                    )
+                    if err:
+                        errors["base"] = err
 
             if not errors:
                 # Preserve existing secret values if left blank in options form

@@ -7,8 +7,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 
-from .const import DOMAIN
-from .coordinator import KidsnoteCoordinator
+from .const import CONF_ARCHIVE_DIR, DOMAIN
+from .coordinator import KidsnoteCoordinator, resolve_archive_dir
 from .panel import async_remove_panel, async_setup_panel
 from .views import async_register_views
 
@@ -19,7 +19,13 @@ PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up KR Kidsnote Kit from a config entry."""
-    coordinator = KidsnoteCoordinator(hass, entry)
+    # Path.resolve() touches the disk, so resolve the archive folder in the executor.
+    archive_root = await hass.async_add_executor_job(
+        resolve_archive_dir,
+        hass,
+        entry.options.get(CONF_ARCHIVE_DIR, entry.data.get(CONF_ARCHIVE_DIR)),
+    )
+    coordinator = KidsnoteCoordinator(hass, entry, archive_root)
     await coordinator.async_prepare_archive()
     await coordinator.async_config_entry_first_refresh()
 

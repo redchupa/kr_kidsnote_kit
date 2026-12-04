@@ -76,7 +76,11 @@
     },
     "error": {
       "invalid_child_ids": "아이 ID는 양의 정수를 쉼표로 구분해 입력해 주세요.",
-      "invalid_archive_dir": "보관함 경로는 Home Assistant 설정 폴더, /media, 또는 /share 하위여야 합니다."
+      "invalid_archive_dir": "보관함 경로는 Home Assistant 설정 폴더, /media, 또는 /share 하위여야 합니다.",
+      "invalid_auth": "아이디·비밀번호가 올바르지 않거나 세션 쿠키가 만료되었습니다.",
+      "2fa_enabled": "2단계 인증이 켜진 계정입니다. 브라우저에서 로그인한 뒤 session_cookie를 입력해 주세요.",
+      "rate_limited": "키즈노트 서버 보호 대기 중입니다. 잠시 후 다시 시도해 주세요.",
+      "cannot_connect": "키즈노트 서버에 연결할 수 없습니다."
     }
   },
   "entity": {

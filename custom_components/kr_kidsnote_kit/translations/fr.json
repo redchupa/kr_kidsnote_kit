@@ -76,7 +76,11 @@
     },
     "error": {
       "invalid_child_ids": "Child IDs must be positive integers separated by commas.",
-      "invalid_archive_dir": "Archive directory must be inside Home Assistant config, /media, or /share."
+      "invalid_archive_dir": "Archive directory must be inside Home Assistant config, /media, or /share.",
+      "invalid_auth": "Invalid credentials or expired session cookie.",
+      "2fa_enabled": "Two-step verification is enabled. Sign in via browser and provide session_cookie.",
+      "rate_limited": "Kidsnote rate limit active. Please try again later.",
+      "cannot_connect": "Could not connect to Kidsnote."
     }
   },
   "entity": {

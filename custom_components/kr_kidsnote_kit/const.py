@@ -3,6 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "kr_kidsnote_kit"
 INTEGRATION_NAME = "KR Kidsnote Kit"
+APP_VERSION = "1.0.3"
 
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"

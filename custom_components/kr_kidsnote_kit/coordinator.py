@@ -23,7 +23,6 @@ from .archive_service import ArchiveService, read_json
 from .client import BackupError, HttpError, KidsnoteClient, identifier
 from .const import (
     BACKUP_SPREAD_SECONDS,
-    CONF_ARCHIVE_DIR,
     CONF_CHILD_IDS,
     CONF_INCLUDE_ALBUMS,
     CONF_INCLUDE_MEDICATIONS,
@@ -261,7 +260,10 @@ class BackupController:
 class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Manages local archive metrics, signed media tokens, and paced background backup."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, archive_root: Path
+    ) -> None:
+        """archive_root comes from resolve_archive_dir, run in the executor."""
         super().__init__(
             hass,
             _LOGGER,
@@ -269,9 +271,7 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=60),
         )
         self.entry = entry
-        self.archive_root = resolve_archive_dir(
-            hass, entry.options.get(CONF_ARCHIVE_DIR, entry.data.get(CONF_ARCHIVE_DIR))
-        )
+        self.archive_root = archive_root
         self.service = ArchiveService(self.archive_root)
         self._stop = Event()
         self.pacer = RequestPacer(self._stop)

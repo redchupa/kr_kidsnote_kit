@@ -176,3 +176,49 @@ async def test_sync_button_raises_when_deferred() -> None:
     with pytest.raises(HomeAssistantError) as err:
         await btn.async_press()
     assert err.value.translation_key == "no_credentials"
+
+
+def _options_flow(current: dict):
+    cf = _load_pkg_module("config_flow")
+    flow = cf.KidsnoteKitOptionsFlow.__new__(cf.KidsnoteKitOptionsFlow)
+    entry = MagicMock()
+    entry.data = current
+    entry.options = {}
+    type(flow).config_entry = property(lambda self: entry)
+    flow.hass = MagicMock()
+    calls = []
+
+    async def executor(func, *args):
+        calls.append(func.__name__)
+        if func.__name__ == "_validate_credentials_sync":
+            return "invalid_auth"
+        return func(*args) if func.__name__ != "resolve_archive_dir" else None
+
+    flow.hass.async_add_executor_job = executor
+    flow.async_create_entry = MagicMock(return_value={"type": "create_entry"})
+    flow.async_show_form = MagicMock(side_effect=lambda **kw: {"type": "form", **kw})
+    return flow, calls
+
+
+@pytest.mark.asyncio
+async def test_options_only_check_login_when_it_changes() -> None:
+    pytest.importorskip("homeassistant")
+    const = _load_pkg_module("const")
+    current = {const.CONF_USERNAME: "parent", const.CONF_PASSWORD: "pw"}
+
+    flow, calls = _options_flow(current)
+    res = await flow.async_step_init({const.CONF_USERNAME: "parent", const.CONF_INTERVAL_HOURS: 12})
+    assert res["type"] == "create_entry"
+    assert "_validate_credentials_sync" not in calls
+
+    flow, calls = _options_flow(current)
+    res = await flow.async_step_init({const.CONF_USERNAME: "parent", const.CONF_PASSWORD: "wrong"})
+    assert res["type"] == "form"
+    assert res["errors"]["base"] == "invalid_auth"
+
+
+def test_kidsnote_panel_ships_static_files() -> None:
+    assert (CC / "frontend" / "js" / "panel.js").is_file()
+    src = (CC / "panel.py").read_text(encoding="utf-8")
+    assert "open(" not in src and "_REGISTERED_HASS_IDS" not in src
+    assert "_REGISTERED_HASS_IDS" not in (CC / "views.py").read_text(encoding="utf-8")

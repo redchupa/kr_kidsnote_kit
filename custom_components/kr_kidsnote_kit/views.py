@@ -28,7 +28,9 @@ from .archive_service import (
 from .const import API_PREFIX, DOMAIN
 from .coordinator import KidsnoteCoordinator
 
-_REGISTERED_HASS_IDS: set[int] = set()
+# hass.data flag (outside hass.data[DOMAIN], whose keys are entry ids): views
+# can only be registered once per Home Assistant run.
+_VIEWS_KEY = f"{DOMAIN}_views_registered"
 MAX_JSON_BODY = 16 * 1024
 
 
@@ -496,8 +498,7 @@ class KidsnoteMediaMonthZipView(HomeAssistantView):
 
 
 def async_register_views(hass: HomeAssistant) -> None:
-    hass_id = id(hass)
-    if hass_id in _REGISTERED_HASS_IDS:
+    if hass.data.get(_VIEWS_KEY):
         return
     for view_cls in (
         KidsnoteMediaTokenView,
@@ -519,4 +520,4 @@ def async_register_views(hass: HomeAssistant) -> None:
         KidsnoteMediaMonthZipView,
     ):
         hass.http.register_view(view_cls())
-    _REGISTERED_HASS_IDS.add(hass_id)
+    hass.data[_VIEWS_KEY] = True
