@@ -121,6 +121,9 @@
     },
     "sync_deferred": {
       "message": "Synchronisatie is niet gestart: {message}"
+    },
+    "invalid_archive_dir": {
+      "message": "Archive directory must be inside Home Assistant config, /media, or /share. Wijzig de archiefmap in de integratie-opties."
     }
   }
 }

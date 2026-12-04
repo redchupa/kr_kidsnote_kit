@@ -121,6 +121,9 @@
     },
     "sync_deferred": {
       "message": "未开始同步：{message}"
+    },
+    "invalid_archive_dir": {
+      "message": "Archive directory must be inside Home Assistant config, /media, or /share. 请在集成选项中更改存档文件夹。"
     }
   }
 }

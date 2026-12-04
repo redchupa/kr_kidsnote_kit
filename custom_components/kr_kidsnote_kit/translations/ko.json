@@ -121,6 +121,9 @@
     },
     "sync_deferred": {
       "message": "동기화를 시작하지 않았습니다: {message}"
+    },
+    "invalid_archive_dir": {
+      "message": "보관함 경로는 Home Assistant 설정 폴더, /media, 또는 /share 하위여야 합니다. 통합 옵션에서 보관 폴더를 바꿔 주세요."
     }
   }
 }

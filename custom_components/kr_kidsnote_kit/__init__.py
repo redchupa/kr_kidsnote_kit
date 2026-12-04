@@ -6,7 +6,9 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 
+from .client import BackupError
 from .const import CONF_ARCHIVE_DIR, DOMAIN
 from .coordinator import KidsnoteCoordinator, resolve_archive_dir
 from .panel import async_remove_panel, async_setup_panel
@@ -20,11 +22,19 @@ PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up KR Kidsnote Kit from a config entry."""
     # Path.resolve() touches the disk, so resolve the archive folder in the executor.
-    archive_root = await hass.async_add_executor_job(
-        resolve_archive_dir,
-        hass,
-        entry.options.get(CONF_ARCHIVE_DIR, entry.data.get(CONF_ARCHIVE_DIR)),
-    )
+    try:
+        archive_root = await hass.async_add_executor_job(
+            resolve_archive_dir,
+            hass,
+            entry.options.get(CONF_ARCHIVE_DIR, entry.data.get(CONF_ARCHIVE_DIR)),
+        )
+    except BackupError as err:
+        # A stored folder outside the allowed roots will not fix itself by
+        # retrying, so fail with a clear message instead of an unexpected error.
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_archive_dir",
+        ) from err
     coordinator = KidsnoteCoordinator(hass, entry, archive_root)
     await coordinator.async_prepare_archive()
     await coordinator.async_config_entry_first_refresh()

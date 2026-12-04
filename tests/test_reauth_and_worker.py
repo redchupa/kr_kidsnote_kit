@@ -222,3 +222,26 @@ def test_kidsnote_panel_ships_static_files() -> None:
     src = (CC / "panel.py").read_text(encoding="utf-8")
     assert "open(" not in src and "_REGISTERED_HASS_IDS" not in src
     assert "_REGISTERED_HASS_IDS" not in (CC / "views.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.asyncio
+async def test_setup_fails_clearly_for_disallowed_archive_dir(tmp_path: Path) -> None:
+    pytest.importorskip("homeassistant")
+    from homeassistant.exceptions import ConfigEntryError
+
+    init = _load_pkg_module("__init__")
+    const = _load_pkg_module("const")
+    hass = MagicMock()
+    hass.config.path = lambda *p: str(tmp_path.joinpath(*p))
+    hass.config.config_dir = str(tmp_path)
+
+    async def executor(func, *args):
+        return func(*args)
+
+    hass.async_add_executor_job = executor
+    entry = MagicMock()
+    entry.data = {}
+    entry.options = {const.CONF_ARCHIVE_DIR: "/etc"}
+    with pytest.raises(ConfigEntryError) as err:
+        await init.async_setup_entry(hass, entry)
+    assert err.value.translation_key == "invalid_archive_dir"
