@@ -273,6 +273,7 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.controller = BackupController(self.pacer)
         self._worker: Thread | None = None
         self._media_secret = secrets.token_bytes(32)
+        self._initial_status: dict[str, Any] | None = None
 
     def _effective_options(self) -> dict[str, Any]:
         merged = {**self.entry.data, **self.entry.options}
@@ -343,8 +344,16 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.controller.last_finished = _epoch(status_now.get("finished_at"))
         return status_now
 
+    async def async_prepare_archive(self) -> None:
+        """Create the archive folder and restore pacing state (local disk only)."""
+        self._initial_status = await self.hass.async_add_executor_job(
+            self._prepare_archive_sync
+        )
+
     async def async_start_worker(self) -> None:
-        status_now = await self.hass.async_add_executor_job(self._prepare_archive_sync)
+        if self._initial_status is None:
+            await self.async_prepare_archive()
+        status_now = self._initial_status or {}
         if not self.has_credentials():
             _LOGGER.info("KR Kidsnote Kit started in offline archive viewer mode (no credentials configured).")
             return
@@ -453,6 +462,11 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._notify_auth_issue("session_expired")
             msg = str(exc) if isinstance(exc, BackupError) else type(exc).__name__
             _LOGGER.error("Kidsnote backup failed: %s", msg)
+        except Exception:  # noqa: BLE001
+            # An unexpected API shape or parser bug must not kill the worker
+            # thread: record a failed run and try again at the next interval.
+            archive.errors += 1
+            _LOGGER.exception("Unexpected error during Kidsnote backup")
         try:
             status: dict[str, Any] = {
                 "state": state,
@@ -502,6 +516,11 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.controller.set_running(True)
                     try:
                         state = self._run_once(client, opts)
+                    except Stopping:
+                        raise
+                    except Exception:  # noqa: BLE001
+                        _LOGGER.exception("Kidsnote backup run crashed; will retry later")
+                        state = "failed"
                     finally:
                         self.controller.set_running(False)
                     if state == "deferred":

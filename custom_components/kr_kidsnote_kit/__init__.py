@@ -20,7 +20,7 @@ PLATFORMS = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up KR Kidsnote Kit from a config entry."""
     coordinator = KidsnoteCoordinator(hass, entry)
-    await coordinator.async_start_worker()
+    await coordinator.async_prepare_archive()
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
@@ -36,6 +36,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _on_stop))
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
+    # Start the background worker last: if anything above fails, setup is
+    # retried and no orphaned worker thread is left talking to Kidsnote.
+    await coordinator.async_start_worker()
     return True
 
 

@@ -1,0 +1,96 @@
+"""Reauth precedence over options and backup worker resilience."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import sys
+from threading import Event
+import types
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+CC = ROOT / "custom_components" / "kr_kidsnote_kit"
+
+
+def _load_pkg_module(mod_name: str):
+    pkg = "kr_kidsnote_kit_testpkg"
+    if pkg not in sys.modules:
+        stub = types.ModuleType(pkg)
+        stub.__path__ = [str(CC)]
+        sys.modules[pkg] = stub
+    full = f"{pkg}.{mod_name}"
+    if full in sys.modules:
+        return sys.modules[full]
+    spec = importlib.util.spec_from_file_location(full, CC / f"{mod_name}.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[full] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.asyncio
+async def test_reauth_drops_stale_credentials_from_options() -> None:
+    pytest.importorskip("homeassistant")
+    cf = _load_pkg_module("config_flow")
+    const = _load_pkg_module("const")
+    entry = MagicMock()
+    entry.data = {const.CONF_USERNAME: "parent", const.CONF_PASSWORD: "old"}
+    entry.options = {
+        const.CONF_USERNAME: "parent",
+        const.CONF_PASSWORD: "old",
+        const.CONF_SESSION_COOKIE: "",
+        const.CONF_INTERVAL_HOURS: 12,
+    }
+    flow = cf.KidsnoteKitConfigFlow()
+    flow.hass = MagicMock()
+    flow.hass.async_add_executor_job = AsyncMock(return_value=None)  # credentials valid
+    flow._get_reauth_entry = lambda: entry
+    flow.async_update_reload_and_abort = MagicMock(return_value={"type": "abort"})
+
+    await flow.async_step_reauth_confirm(
+        {const.CONF_USERNAME: "parent", const.CONF_PASSWORD: "new"}
+    )
+
+    new_options = flow.hass.config_entries.async_update_entry.call_args.kwargs["options"]
+    assert new_options == {const.CONF_INTERVAL_HOURS: 12}
+    data = flow.async_update_reload_and_abort.call_args.kwargs["data"]
+    assert data[const.CONF_PASSWORD] == "new"
+    # Coordinator merge order: options override data, so data must now win.
+    assert {**data, **new_options}[const.CONF_PASSWORD] == "new"
+
+
+def test_worker_loop_survives_unexpected_run_errors(tmp_path: Path) -> None:
+    pytest.importorskip("homeassistant")
+    coord_mod = _load_pkg_module("coordinator")
+    pacing = _load_pkg_module("pacing")
+
+    coord = coord_mod.KidsnoteCoordinator.__new__(coord_mod.KidsnoteCoordinator)
+    coord._stop = Event()
+    coord.pacer = pacing.RequestPacer(coord._stop)
+    coord.controller = coord_mod.BackupController(coord.pacer)
+    coord.archive_root = tmp_path
+    coord._effective_options = lambda: {"interval_hours": 6, "session_cookie": ""}
+    coord.has_credentials = lambda: True
+
+    calls = []
+
+    def _run_once(client, opts):
+        calls.append(1)
+        if len(calls) == 1:
+            raise KeyError("unexpected api shape")
+        coord._stop.set()
+        return "success"
+
+    coord._run_once = _run_once
+    # Skip waiting between runs.
+    coord.pacer.wait_until = lambda deadline, wake=None: (_ for _ in ()).throw(
+        pacing.Stopping()
+    ) if coord._stop.is_set() else None
+
+    coord._worker_loop({"last_success_at": None})
+
+    assert len(calls) == 2  # the crash in run 1 did not end the loop
+    assert coord.controller.running is False

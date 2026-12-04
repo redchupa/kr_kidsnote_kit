@@ -227,6 +227,18 @@ class KidsnoteKitConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_PASSWORD: password,
                     CONF_SESSION_COOKIE: normalize_cookie(session_cookie),
                 }
+                # The options flow also stores credentials, and options override
+                # data when the coordinator merges them. Drop the stale copies so
+                # the new credentials actually take effect.
+                options = {
+                    k: v
+                    for k, v in reauth_entry.options.items()
+                    if k not in (CONF_USERNAME, CONF_PASSWORD, CONF_SESSION_COOKIE)
+                }
+                if options != dict(reauth_entry.options):
+                    self.hass.config_entries.async_update_entry(
+                        reauth_entry, options=options
+                    )
                 return self.async_update_reload_and_abort(reauth_entry, data=updated)
 
         schema = vol.Schema(
