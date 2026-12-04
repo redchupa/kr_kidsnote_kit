@@ -1,18 +1,15 @@
 """Button entity to manually trigger a paced Kidsnote sync."""
 from __future__ import annotations
 
-import logging
-
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, INTEGRATION_NAME
 from .coordinator import KidsnoteCoordinator
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -44,9 +41,15 @@ class KidsnoteSyncNowButton(ButtonEntity):
 
     async def async_press(self) -> None:
         if not self._coordinator.has_credentials():
-            _LOGGER.warning("Cannot trigger Kidsnote sync: no credentials configured.")
-            return
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="no_credentials",
+            )
         code, payload = self._coordinator.controller.trigger()
         if code != 202:
-            _LOGGER.info("Manual Kidsnote sync deferred (%d): %s", code, payload.get("message"))
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="sync_deferred",
+                translation_placeholders={"message": str(payload.get("message") or code)},
+            )
         await self._coordinator.async_request_refresh()

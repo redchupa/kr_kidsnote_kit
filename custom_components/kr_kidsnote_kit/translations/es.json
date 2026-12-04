@@ -19,6 +19,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Si lo dejas vacío, las fotos se guardan en la carpeta de configuración (.storage) y las copias de seguridad de Home Assistant ocupan más. Para álbumes grandes, usa una carpeta en /media."
         }
       },
       "reauth_confirm": {
@@ -65,6 +68,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Si lo dejas vacío, las fotos se guardan en la carpeta de configuración (.storage) y las copias de seguridad de Home Assistant ocupan más. Para álbumes grandes, usa una carpeta en /media."
         }
       }
     },
@@ -103,6 +109,14 @@
     "auth_expired": {
       "title": "Kidsnote authentication required",
       "description": "KR Kidsnote Kit could not authenticate with Kidsnote ({reason}). Open the integration page to reauthenticate."
+    }
+  },
+  "exceptions": {
+    "no_credentials": {
+      "message": "No hay ningún inicio de sesión de Kidsnote configurado, así que no se puede sincronizar."
+    },
+    "sync_deferred": {
+      "message": "No se inició la sincronización: {message}"
     }
   }
 }

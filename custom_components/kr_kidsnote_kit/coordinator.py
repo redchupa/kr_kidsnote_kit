@@ -80,6 +80,11 @@ def parse_child_ids(raw: str | list[Any] | None) -> set[str]:
     return result
 
 
+# hass.data key (outside hass.data[DOMAIN], whose keys are entry ids) that maps
+# an archive folder to the backup thread that last used it.
+_WORKERS_KEY = f"{DOMAIN}_workers"
+
+
 def resolve_archive_dir(hass: HomeAssistant, custom_dir: str | None) -> Path:
     """Resolve and validate archive directory inside HA-accessible safe roots."""
     default_root = Path(hass.config.path(DEFAULT_ARCHIVE_SUBDIR)).resolve()
@@ -357,13 +362,20 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self.has_credentials():
             _LOGGER.info("KR Kidsnote Kit started in offline archive viewer mode (no credentials configured).")
             return
+        # A reload can start this worker while the previous one is still
+        # finishing a request (stop_worker only waits 5 seconds). The new
+        # thread waits for it first so two workers never write the same archive.
+        workers: dict[str, Thread] = self.hass.data.setdefault(_WORKERS_KEY, {})
+        worker_key = str(self.archive_root)
+        previous = workers.get(worker_key)
         self._stop.clear()
         self._worker = Thread(
             target=self._worker_loop,
-            args=(status_now,),
+            args=(status_now, previous),
             name="kr_kidsnote_kit_backup",
             daemon=True,
         )
+        workers[worker_key] = self._worker
         self._worker.start()
 
     def stop_worker(self) -> None:
@@ -492,7 +504,13 @@ class KidsnoteCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return state
 
-    def _worker_loop(self, status_now: dict[str, Any]) -> None:
+    def _worker_loop(
+        self, status_now: dict[str, Any], previous: Thread | None = None
+    ) -> None:
+        while previous is not None and previous.is_alive():
+            if self._stop.is_set():
+                return
+            previous.join(timeout=1.0)
         try:
             opts = self._effective_options()
             resuming = (self.archive_root / "checkpoint.json").is_file()

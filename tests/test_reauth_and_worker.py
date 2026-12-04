@@ -94,3 +94,85 @@ def test_worker_loop_survives_unexpected_run_errors(tmp_path: Path) -> None:
 
     assert len(calls) == 2  # the crash in run 1 did not end the loop
     assert coord.controller.running is False
+
+
+def test_new_worker_waits_for_previous_thread(tmp_path: Path) -> None:
+    pytest.importorskip("homeassistant")
+    coord_mod = _load_pkg_module("coordinator")
+    pacing = _load_pkg_module("pacing")
+    from threading import Thread
+
+    coord = coord_mod.KidsnoteCoordinator.__new__(coord_mod.KidsnoteCoordinator)
+    coord._stop = Event()
+    coord.pacer = pacing.RequestPacer(coord._stop)
+    coord.controller = coord_mod.BackupController(coord.pacer)
+    coord.archive_root = tmp_path
+    coord._effective_options = lambda: {"interval_hours": 6, "session_cookie": ""}
+    coord.has_credentials = lambda: True
+
+    old_done = Event()
+    order: list[str] = []
+
+    def _old_worker() -> None:
+        old_done.wait(2.0)
+        order.append("old finished")
+
+    previous = Thread(target=_old_worker, daemon=True)
+    previous.start()
+
+    def _run_once(client, opts):
+        order.append("new run")
+        coord._stop.set()
+        return "success"
+
+    coord._run_once = _run_once
+    coord.pacer.wait_until = lambda deadline, wake=None: (_ for _ in ()).throw(
+        pacing.Stopping()
+    ) if coord._stop.is_set() else None
+
+    new = Thread(target=coord._worker_loop, args=({}, previous), daemon=True)
+    new.start()
+    new.join(0.3)
+    assert order == []  # still waiting for the old worker
+    old_done.set()
+    new.join(3.0)
+    assert order == ["old finished", "new run"]
+
+
+def test_waiting_worker_exits_when_stopped(tmp_path: Path) -> None:
+    pytest.importorskip("homeassistant")
+    coord_mod = _load_pkg_module("coordinator")
+    from threading import Thread
+
+    coord = coord_mod.KidsnoteCoordinator.__new__(coord_mod.KidsnoteCoordinator)
+    coord._stop = Event()
+    hold = Event()
+    previous = Thread(target=lambda: hold.wait(5.0), daemon=True)
+    previous.start()
+    coord._stop.set()
+    coord._worker_loop({}, previous)  # returns without touching the archive
+    hold.set()
+
+
+@pytest.mark.asyncio
+async def test_sync_button_raises_when_deferred() -> None:
+    pytest.importorskip("homeassistant")
+    from homeassistant.exceptions import HomeAssistantError
+
+    button = _load_pkg_module("button")
+    coord = MagicMock()
+    coord.has_credentials.return_value = True
+    coord.controller.trigger.return_value = (429, {"message": "cooldown"})
+    coord.async_request_refresh = AsyncMock()
+    entry = MagicMock()
+    entry.entry_id = "e1"
+    btn = button.KidsnoteSyncNowButton(coord, entry)
+    with pytest.raises(HomeAssistantError) as err:
+        await btn.async_press()
+    assert err.value.translation_key == "sync_deferred"
+    coord.async_request_refresh.assert_not_awaited()
+
+    coord.has_credentials.return_value = False
+    with pytest.raises(HomeAssistantError) as err:
+        await btn.async_press()
+    assert err.value.translation_key == "no_credentials"

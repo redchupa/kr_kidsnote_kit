@@ -19,6 +19,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Leeg laten slaat foto's op in de configuratiemap (.storage), waardoor Home Assistant-back-ups groter worden. Gebruik voor grote albums een map onder /media."
         }
       },
       "reauth_confirm": {
@@ -65,6 +68,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Leeg laten slaat foto's op in de configuratiemap (.storage), waardoor Home Assistant-back-ups groter worden. Gebruik voor grote albums een map onder /media."
         }
       }
     },
@@ -103,6 +109,14 @@
     "auth_expired": {
       "title": "Kidsnote authentication required",
       "description": "KR Kidsnote Kit could not authenticate with Kidsnote ({reason}). Open the integration page to reauthenticate."
+    }
+  },
+  "exceptions": {
+    "no_credentials": {
+      "message": "Er is geen Kidsnote-login ingesteld, dus synchroniseren kan niet starten."
+    },
+    "sync_deferred": {
+      "message": "Synchronisatie is niet gestart: {message}"
     }
   }
 }

@@ -19,6 +19,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Leer lassen speichert Fotos im Konfigurationsordner (.storage), wodurch Home-Assistant-Backups größer werden. Bei großen Alben einen Ordner unter /media verwenden."
         }
       },
       "reauth_confirm": {
@@ -65,6 +68,9 @@
           "include_return_homes": "Back up return-home consents",
           "include_temperatures": "Back up temperature logs",
           "notify_event": "Fire Home Assistant event on new records"
+        },
+        "data_description": {
+          "archive_dir": "Leer lassen speichert Fotos im Konfigurationsordner (.storage), wodurch Home-Assistant-Backups größer werden. Bei großen Alben einen Ordner unter /media verwenden."
         }
       }
     },
@@ -103,6 +109,14 @@
     "auth_expired": {
       "title": "Kidsnote authentication required",
       "description": "KR Kidsnote Kit could not authenticate with Kidsnote ({reason}). Open the integration page to reauthenticate."
+    }
+  },
+  "exceptions": {
+    "no_credentials": {
+      "message": "Es ist keine Kidsnote-Anmeldung eingerichtet, daher kann keine Synchronisierung starten."
+    },
+    "sync_deferred": {
+      "message": "Synchronisierung wurde nicht gestartet: {message}"
     }
   }
 }

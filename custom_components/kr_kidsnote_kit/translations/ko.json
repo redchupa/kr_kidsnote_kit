@@ -19,6 +19,9 @@
           "include_return_homes": "귀가동의서 백업",
           "include_temperatures": "체온기록 백업",
           "notify_event": "새 기록 저장 시 Home Assistant 이벤트 발생"
+        },
+        "data_description": {
+          "archive_dir": "비워 두면 사진이 설정 폴더(.storage)에 저장되어 Home Assistant 백업 용량이 커집니다. 앨범이 많다면 /media 아래 폴더를 지정하세요."
         }
       },
       "reauth_confirm": {
@@ -65,6 +68,9 @@
           "include_return_homes": "귀가동의서 백업",
           "include_temperatures": "체온기록 백업",
           "notify_event": "새 기록 저장 시 Home Assistant 이벤트 발생"
+        },
+        "data_description": {
+          "archive_dir": "비워 두면 사진이 설정 폴더(.storage)에 저장되어 Home Assistant 백업 용량이 커집니다. 앨범이 많다면 /media 아래 폴더를 지정하세요."
         }
       }
     },
@@ -103,6 +109,14 @@
     "auth_expired": {
       "title": "키즈노트 재인증 필요",
       "description": "KR Kidsnote Kit 인증에 실패했습니다({reason}). 통합 설정 화면에서 다시 로그인하거나 새 세션 쿠키를 등록해 주세요."
+    }
+  },
+  "exceptions": {
+    "no_credentials": {
+      "message": "키즈노트 로그인 정보가 없어 동기화를 시작할 수 없습니다."
+    },
+    "sync_deferred": {
+      "message": "동기화를 시작하지 않았습니다: {message}"
     }
   }
 }
