@@ -30,6 +30,16 @@ No separate Docker add-on is required. All features from the `kidsnote-ha-backup
 3. Go to Settings -> Devices & Services -> Add Integration and search for `KR Kidsnote Kit`.
 4. Sign in with your Kidsnote ID and password, or provide a `session_cookie` for accounts with two-step verification.
 
+### Moving from the `kidsnote-ha-backup` add-on
+
+The add-on stores its archive in `/addon_configs/<addon id>_kidsnote_backup/backup`. Home Assistant Core cannot read that folder, so the integration cannot use it directly.
+
+1. Copy that whole `backup` folder to `/share/kidsnote` (or `/media/kidsnote`), for example with the Samba or File editor add-on.
+2. Set the integration's archive folder option to `/share/kidsnote`. The folder layout (`children/…`) is the same, so existing reports, albums, supplies and events show up as before.
+3. If both are signed in to Kidsnote, the same records are fetched twice. Once you switch to the integration, stop or remove the add-on.
+
+The add-on and the integration use different sidebar entries, entities and event names (`kidsnote_backup_completed` / `kr_kidsnote_kit_backup_completed`), so they do not conflict when installed together. Automations listening to the add-on event only need the event name changed.
+
 ## Security and Rate Limiting
 
 - Passwords and session cookies use masked password selectors, are never prefilled in Options, and are redacted from diagnostics and logs.

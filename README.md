@@ -35,6 +35,16 @@
 
 보관 폴더를 비워 두면 사진과 영상이 설정 폴더 안(`.storage/kr_kidsnote_kit/archive`)에 저장됩니다. 이 위치는 Home Assistant 전체 백업에 그대로 포함되므로, 앨범이 많으면 백업 파일이 크게 늘어납니다. 사진이 많다면 통합 옵션의 보관 폴더를 `/media/kidsnote`처럼 `/media` 아래로 지정하는 것을 권장합니다. 폴더를 바꾸면 기존 파일은 자동으로 옮겨지지 않으니, 필요하면 직접 옮긴 뒤 경로를 바꿔 주세요.
 
+### 기존 `kidsnote-ha-backup` 애드온에서 옮겨오기
+
+애드온은 기록을 `/addon_configs/<애드온 ID>_kidsnote_backup/backup` 폴더에 저장합니다. 이 폴더는 Home Assistant 본체가 읽을 수 없는 위치라서 통합에서 바로 지정할 수 없습니다.
+
+1. Samba·File editor 같은 애드온으로 위 `backup` 폴더를 통째로 `/share/kidsnote`(또는 `/media/kidsnote`)에 복사합니다.
+2. 통합 옵션의 보관 폴더를 `/share/kidsnote`로 지정합니다. 폴더 구조(`children/…`)가 같아 기존 알림장·앨범·준비물·일정이 그대로 보입니다.
+3. 두 쪽에 모두 키즈노트 로그인을 해 두면 같은 기록을 두 번씩 받아 키즈노트 서버 요청이 늘어납니다. 통합으로 옮겼다면 애드온은 중지하거나 삭제하세요.
+
+애드온과 통합은 사이드바 메뉴, 엔티티, 이벤트 이름(`kidsnote_backup_completed` / `kr_kidsnote_kit_backup_completed`)이 서로 달라 함께 설치해도 충돌하지 않습니다. 애드온 이벤트를 쓰던 자동화는 이벤트 이름만 바꿔 주세요.
+
 ## 보안 및 서버 부하 방지
 
 - 비밀번호와 세션 쿠키는 Home Assistant 비밀번호 입력 필드로만 받으며, 옵션 화면 재열기·진단 리포트·로그 어디에도 평문으로 출력하지 않습니다.
