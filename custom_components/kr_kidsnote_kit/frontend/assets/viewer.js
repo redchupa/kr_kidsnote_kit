@@ -591,35 +591,46 @@ function initFilesModal() {
     }
     if (token !== loadToken) return;
 
-    // 1. Where the files are
-    const folder = data.folder || "<저장소-ID>_kidsnote_backup";
+    // 1. Where the files are: the archive folder set in the integration options
+    // (default <config>/.storage/kr_kidsnote_kit/archive), reached via the Samba share app.
     const where = element("section", "setting-group");
     where.append(element("h3", "setting-label", "📁 저장 위치"));
     where.append(element("p", "setting-hint",
-      "사진·영상·알림장은 Home Assistant 안의 이 앱 전용 폴더에 원본 그대로 저장돼요. " +
-      "HA의 '미디어'나 '파일 에디터' 메뉴는 이 폴더를 보여주지 않아서 거기서는 보이지 않아요."));
-    const smb = sambaHost();
-    where.append(element("h4", "files-subhead", "Windows 파일 탐색기 주소"));
-    where.append(copyBox("\\\\" + smb.host + "\\addon_configs\\" + folder + "\\backup", "폴더 주소"));
-    where.append(element("h4", "files-subhead", "Mac Finder 주소"));
-    where.append(copyBox("smb://" + smb.host + "/addon_configs/" + folder + "/backup", "폴더 주소"));
-    if (smb.guessed) {
-      where.append(element("p", "setting-hint",
-        "지금은 외부 주소로 접속 중이라 집 안의 주소를 알 수 없어요. 'homeassistant' 자리에 Home Assistant의 내부 주소(예: homeassistant.local)를 넣어 주세요. " +
-        "공유 폴더는 집 와이파이에 연결된 PC에서만 열려요."));
+      "사진·영상·알림장은 통합구성요소 옵션에서 정한 보관 폴더에 원본 그대로 저장돼요. " +
+      "기본 위치는 Home Assistant 설정 폴더 안의 .storage/kr_kidsnote_kit/archive 예요."));
+    if (data.container_path) {
+      where.append(element("h4", "files-subhead", "Home Assistant 안의 경로"));
+      where.append(copyBox(data.container_path, "폴더 경로"));
     }
-    const steps = element("ol", "files-steps");
-    for (const text of [
-      "Home Assistant에 'Samba share' 앱을 설치해요. (설정 → 앱 → 앱 설치에서 'Samba share' 검색)",
-      "Samba share 앱의 '구성' 탭에서 사용자 이름(username)과 비밀번호(password)를 정하고 저장한 뒤 앱을 시작해요.",
-      "Windows는 파일 탐색기 주소창에, Mac은 Finder의 '이동 → 서버에 연결'에 위 주소를 붙여 넣어요.",
-      "로그인 창이 뜨면 2번에서 정한 Samba share 사용자 이름과 비밀번호를 입력해요. Home Assistant 로그인 계정과는 달라요.",
-      "열리지 않으면 Samba share 버전에 따라 공유 이름이 addon_configs 대신 app_configs일 수 있어요. 주소에서 바꿔 넣어 보세요.",
-    ]) steps.append(element("li", "", text));
-    where.append(steps);
-    if (!data.folder) {
+    if (data.share) {
+      const parts = [data.share, ...String(data.share_path || "").split("/").filter(Boolean)];
+      const smb = sambaHost();
+      where.append(element("h4", "files-subhead", "Windows 파일 탐색기 주소"));
+      where.append(copyBox("\\\\" + smb.host + "\\" + parts.join("\\"), "폴더 주소"));
+      where.append(element("h4", "files-subhead", "Mac Finder 주소"));
+      where.append(copyBox("smb://" + smb.host + "/" + parts.join("/"), "폴더 주소"));
+      if (smb.guessed) {
+        where.append(element("p", "setting-hint",
+          "지금은 외부 주소로 접속 중이라 집 안의 주소를 알 수 없어요. 'homeassistant' 자리에 Home Assistant의 내부 주소(예: homeassistant.local)를 넣어 주세요. " +
+          "공유 폴더는 집 와이파이에 연결된 PC에서만 열려요."));
+      }
+      const steps = element("ol", "files-steps");
+      for (const text of [
+        "Home Assistant에 'Samba share' 앱을 설치해요. (설정 → 앱 → 앱 설치에서 'Samba share' 검색)",
+        "Samba share 앱의 '구성' 탭에서 사용자 이름(username)과 비밀번호(password)를 정하고 저장한 뒤 앱을 시작해요.",
+        "Windows는 파일 탐색기 주소창에, Mac은 Finder의 '이동 → 서버에 연결'에 위 주소를 붙여 넣어요.",
+        "로그인 창이 뜨면 2번에서 정한 Samba share 사용자 이름과 비밀번호를 입력해요. Home Assistant 로그인 계정과는 달라요.",
+      ]) steps.append(element("li", "", text));
+      where.append(steps);
+      if (parts.some((part) => part.startsWith("."))) {
+        where.append(element("p", "setting-hint",
+          "'.storage'처럼 점(.)으로 시작하는 폴더는 숨김 폴더예요. 주소를 그대로 붙여 넣으면 열리고, " +
+          "Mac Finder에서 직접 찾아갈 때는 Command+Shift+. 을 눌러 숨김 폴더를 보이게 해요. " +
+          "사진을 더 쉽게 찾고 싶다면 통합구성요소 옵션에서 보관 폴더를 /media 아래로 바꿀 수도 있어요."));
+      }
+    } else {
       where.append(element("p", "setting-hint",
-        "폴더 이름의 앞부분(저장소 ID)은 설치한 저장소마다 달라요. addon_configs를 열면 '_kidsnote_backup'으로 끝나는 폴더가 하나 있어요."));
+        "이 폴더는 Samba share로 바로 열리는 위치가 아니에요. 위 경로를 Home Assistant 안에서 확인해 주세요."));
     }
     where.append(element("p", "setting-hint",
       "이 폴더는 Home Assistant 백업에도 함께 들어가요. 가족 사진이 담겨 있으니 공유 폴더 접근 권한을 꼭 관리해 주세요."));

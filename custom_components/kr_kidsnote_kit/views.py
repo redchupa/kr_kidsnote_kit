@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from urllib.parse import quote
 from typing import Any
 
@@ -57,6 +58,22 @@ async def _read_json_body(request: web.Request) -> Any:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise ServiceError(400) from exc
+
+
+def archive_share_location(root: Path, config_dir: Path) -> dict[str, str]:
+    """Map the archive folder to the Samba share that exposes it.
+
+    The Samba share app publishes the HA config folder as ``config`` and
+    ``/media`` / ``/share`` under their own names, so the folder set in the
+    integration options is reachable at ``<share>/<relative path>``.
+    """
+    for share, base in (("config", config_dir), ("media", Path("/media")), ("share", Path("/share"))):
+        try:
+            relative = root.relative_to(base.resolve())
+        except ValueError:
+            continue
+        return {"share": share, "share_path": relative.as_posix()}
+    return {"share": "", "share_path": ""}
 
 
 def _json_resp(payload: Any, status: int = 200) -> web.Response:
@@ -308,7 +325,14 @@ class KidsnoteStorageView(HomeAssistantView):
         coord = _get_coordinator(hass)
         if not coord:
             return _json_resp({"error": "not_loaded"}, 503)
-        data = await hass.async_add_executor_job(coord.service.get_storage)
+        def _storage() -> dict[str, Any]:
+            data = coord.service.get_storage()
+            data.update(
+                archive_share_location(coord.service.root, Path(hass.config.config_dir).resolve())
+            )
+            return data
+
+        data = await hass.async_add_executor_job(_storage)
         return _json_resp(data)
 
 
