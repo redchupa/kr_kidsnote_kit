@@ -1962,6 +1962,11 @@ window.addEventListener("hashchange", () => render());
   try {
     const serverSettings = await get("settings", {});
     applySettings(serverSettings);
+    // Viewer settings are shared, so only administrators can change them.
+    if (serverSettings && serverSettings.is_admin === false) {
+      const openBtn = document.querySelector("#open-settings");
+      if (openBtn) openBtn.style.display = "none";
+    }
   } catch { /* use cached/default settings */ }
   pollBackupStatus();
   render(false);
