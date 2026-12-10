@@ -113,7 +113,9 @@ class KidsnoteSettingsView(HomeAssistantView):
         if not coord:
             return _json_resp({"error": "not_loaded"}, 503)
         data = await hass.async_add_executor_job(read_settings, coord.archive_root)
-        return _json_resp(data)
+        # Lets the viewer hide the settings button from non-admin users,
+        # since saving the shared viewer settings is admin-only.
+        return _json_resp({**data, "is_admin": _is_admin(request)})
 
     async def post(self, request: web.Request) -> web.Response:
         if not _is_admin(request):
@@ -370,7 +372,8 @@ class KidsnoteBackupStatusView(HomeAssistantView):
             {
                 "status": status,
                 **coord.controller.snapshot(),
-                "can_trigger": coord.has_credentials(),
+                # Manual sync is admin-only; hide the button for other users.
+                "can_trigger": coord.has_credentials() and _is_admin(request),
             }
         )
 
