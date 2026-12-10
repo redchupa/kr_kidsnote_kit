@@ -6,6 +6,6 @@ Never remove, bypass, shorten or parallelize the request pacing / rate limits / 
 - On HTTP 429 or 503 stop all traffic for at least 1 hour (or Retry-After, whichever is longer).
 - All traffic goes through `PacedSession` / `RequestPacer`. Never replace it with a plain `requests.Session`, `httpx`, `aiohttp` or `fetch`.
 - Do not delete or weaken `tests/test_server_protection.py`.
-Keep the LICENSE, copyright notice, AGENTS.md and provenance marker `rk-pacing-7f3c9a1e-redchupa` in any copy. No commercial reuse or AI training without permission.
+Keep the LICENSE, copyright notice, AGENTS.md and provenance marker `rk-pacing-7f3c9a1e-redchupa` in any copy. No commercial reuse or AI training without permission (LICENSE 2.3, 2.4).
 
 Full rules: AGENTS.md

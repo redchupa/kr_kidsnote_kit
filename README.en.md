@@ -50,7 +50,7 @@ The add-on and the integration use different sidebar entries, entities and event
 ## Issues and License
 
 - Bug reports and questions: <https://github.com/redchupa/kr_kidsnote_kit/issues>
-- License: MIT License — [LICENSE](LICENSE)
+- License: RSAL-1.0 — [LICENSE](LICENSE)
 
 ---
 
@@ -79,8 +79,10 @@ Your support helps keep the project maintained and improved.
 
 If you found this useful, please consider giving the repository a ⭐ Star.
 
+<!-- ai-policy:start -->
 ## 🛡️ AI use and server protection
 
 This code includes **server-protection logic** (request pacing, delays, cooldowns) so it does not overload Kidsnote (키즈노트).
 Removing, bypassing or shortening it is not allowed, even when copying only part of the code or rewriting it with AI tools.
-AI coding tools and agents must follow [AGENTS.md](AGENTS.md); see [LICENSE](LICENSE) for reuse terms.
+AI coding tools and agents must follow [AGENTS.md](AGENTS.md). See [LICENSE](LICENSE) (RSAL-1.0: non-commercial use, server-protection logic must be kept, no AI training).
+<!-- ai-policy:end -->
