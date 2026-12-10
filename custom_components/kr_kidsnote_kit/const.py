@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "kr_kidsnote_kit"
 INTEGRATION_NAME = "KR Kidsnote Kit"
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
@@ -37,7 +37,11 @@ PANEL_URL = "kr-kidsnote-kit"
 PANEL_TITLE = "키즈노트 보관함"
 PANEL_ICON = "mdi:book-open-page-variant"
 API_PREFIX = "/api/kr_kidsnote_kit"
-STATIC_PANEL_URL = "/kr_kidsnote_kit_panel"
+# Under /api/ on purpose: the HA frontend service worker answers navigations
+# outside /api, /static, /auth, /local ... with its cached app shell when the
+# network is slow (3 s) or returns 404/5xx. Inside the panel iframe that shell
+# boots a second HA frontend, which redirects to /auth/authorize (login page).
+STATIC_PANEL_URL = f"{API_PREFIX}/panel"
 
 DEFAULT_ARCHIVE_SUBDIR = ".storage/kr_kidsnote_kit/archive"
 MEDIA_TOKEN_TTL_SECONDS = 900
