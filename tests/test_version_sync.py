@@ -15,3 +15,14 @@ def test_app_version_matches_manifest() -> None:
     match = re.search(r'^APP_VERSION = "([^"]+)"', const, re.M)
     assert match, "APP_VERSION missing from const.py"
     assert match.group(1) == manifest["version"]
+
+
+def test_panel_iframe_is_outside_service_worker_fallback() -> None:
+    """The HA service worker serves its app shell for navigations outside
+    /api, /static, /auth, /local ...; the iframe must stay under /api/ or a
+    slow/404 load shows HA's login page inside the panel."""
+    const = (CC / "const.py").read_text(encoding="utf-8")
+    assert 'STATIC_PANEL_URL = f"{API_PREFIX}/panel"' in const
+    panel_js = (CC / "frontend" / "js" / "panel.js").read_text(encoding="utf-8")
+    match = re.search(r"iframe\.src = '([^'?]+)", panel_js)
+    assert match and match.group(1) == "/api/kr_kidsnote_kit/panel/index.html"

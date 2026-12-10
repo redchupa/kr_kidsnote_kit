@@ -5,7 +5,7 @@ if (!customElements.get('kr-kidsnote-kit-panel')) {
       this._initialized = true;
       this.style.cssText = 'display:block;width:100%;height:100%;overflow:hidden;background:var(--primary-background-color,#fff);';
       this._iframe = document.createElement('iframe');
-      this._iframe.src = '/kr_kidsnote_kit_panel/index.html?v=' + Date.now();
+      this._iframe.src = '/api/kr_kidsnote_kit/panel/index.html?v=' + Date.now();
       this._iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;';
       this._iframe.setAttribute('title', 'KR Kidsnote Kit');
       this._onMessage = (ev) => {
