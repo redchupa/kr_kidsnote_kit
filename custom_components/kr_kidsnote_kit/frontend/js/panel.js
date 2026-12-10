@@ -3,7 +3,9 @@ if (!customElements.get('kr-kidsnote-kit-panel')) {
     connectedCallback() {
       if (this._initialized) return;
       this._initialized = true;
-      this.style.cssText = 'display:block;width:100%;height:100%;overflow:hidden;background:var(--primary-background-color,#fff);';
+      // ha-panel-custom has no fixed height, so height:100% collapsed to the
+      // iframe default (150px) and only the header was visible. Size to the viewport.
+      this.style.cssText = 'display:block;width:100%;height:100vh;height:100dvh;overflow:hidden;background:var(--primary-background-color,#fff);';
       this._iframe = document.createElement('iframe');
       this._iframe.src = '/api/kr_kidsnote_kit/panel/index.html?v=' + Date.now();
       this._iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;';

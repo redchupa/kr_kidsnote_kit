@@ -26,3 +26,9 @@ def test_panel_iframe_is_outside_service_worker_fallback() -> None:
     panel_js = (CC / "frontend" / "js" / "panel.js").read_text(encoding="utf-8")
     match = re.search(r"iframe\.src = '([^'?]+)", panel_js)
     assert match and match.group(1) == "/api/kr_kidsnote_kit/panel/index.html"
+
+
+def test_panel_host_fills_viewport() -> None:
+    """height:100% collapses inside ha-panel-custom (150px iframe)."""
+    panel_js = (CC / "frontend" / "js" / "panel.js").read_text(encoding="utf-8")
+    assert "height:100vh" in panel_js
