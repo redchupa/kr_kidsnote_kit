@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "kr_kidsnote_kit"
 INTEGRATION_NAME = "KR Kidsnote Kit"
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.0.10"
 
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
@@ -42,6 +42,9 @@ API_PREFIX = "/api/kr_kidsnote_kit"
 # network is slow (3 s) or returns 404/5xx. Inside the panel iframe that shell
 # boots a second HA frontend, which redirects to /auth/authorize (login page).
 STATIC_PANEL_URL = f"{API_PREFIX}/panel"
+# The panel module is imported by the HA frontend, not navigated to, so it
+# keeps the plain static path; only pages inside the iframe need /api.
+STATIC_MODULE_URL = "/kr_kidsnote_kit_panel"
 
 DEFAULT_ARCHIVE_SUBDIR = ".storage/kr_kidsnote_kit/archive"
 MEDIA_TOKEN_TTL_SECONDS = 900
