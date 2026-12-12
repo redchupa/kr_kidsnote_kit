@@ -3,40 +3,75 @@
 // --- Home Assistant Panel Auth Bridge ---
 const API_BASE = "/api/kr_kidsnote_kit";
 let _haToken = "";
+let _haTokenExpires = 0;
 let _mediaToken = "";
-let _authResolve = null;
-const _authReady = new Promise((resolve) => { _authResolve = resolve; });
+let _tokenWaiters = [];
 
 window.addEventListener("message", (ev) => {
   if (ev.origin !== window.location.origin) return;
   if (ev.data && ev.data.type === "kr-kidsnote-auth" && ev.data.token) {
     _haToken = ev.data.token;
-    if (_authResolve) {
-      const r = _authResolve;
-      _authResolve = null;
-      r(_haToken);
-    }
+    _haTokenExpires = Number(ev.data.expires) || 0;
+    const waiters = _tokenWaiters;
+    _tokenWaiters = [];
+    waiters.forEach((r) => r(_haToken));
   }
 });
+
+function _askParentForToken() {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "kr-kidsnote-token-request" }, window.location.origin);
+    }
+  } catch {}
+}
+
 try {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type: "kr-kidsnote-ready" }, window.location.origin);
   }
 } catch {}
 
-async function _ensureToken() {
-  if (_haToken) return _haToken;
-  await Promise.race([_authReady, new Promise((r) => setTimeout(r, 4000))]);
-  return _haToken;
+function _tokenUsable() {
+  if (!_haToken) return false;
+  // Unknown expiry (older panel.js): trust it. Otherwise keep a 30 s margin.
+  return !_haTokenExpires || Date.now() < _haTokenExpires - 30 * 1000;
+}
+
+// Returns a valid HA access token, or "" if none arrived in time.
+// Callers must not send an API request without one: an unauthenticated
+// or expired request is logged as a failed login and can trigger ip_ban.
+async function _ensureToken(forceRefresh = false) {
+  if (!forceRefresh && _tokenUsable()) return _haToken;
+  if (forceRefresh) _haToken = "";
+  const waited = new Promise((resolve) => { _tokenWaiters.push(resolve); });
+  _askParentForToken();
+  await Promise.race([waited, new Promise((r) => setTimeout(r, 4000))]);
+  return _tokenUsable() ? _haToken : "";
+}
+
+class AuthUnavailableError extends Error {}
+
+async function _authFetch(url, options = {}) {
+  let tok = await _ensureToken();
+  if (!tok) throw new AuthUnavailableError("Home Assistant login token is not available");
+  const send = (t) => fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: "Bearer " + t },
+  });
+  let resp = await send(tok);
+  if (resp.status === 401) {
+    // Token was revoked or expired early: get a new one and retry once.
+    tok = await _ensureToken(true);
+    if (!tok) throw new AuthUnavailableError("Home Assistant login token is not available");
+    resp = await send(tok);
+  }
+  return resp;
 }
 
 async function _refreshMediaToken() {
-  const tok = await _ensureToken();
-  if (!tok) return;
   try {
-    const resp = await fetch(API_BASE + "/media-token", {
-      headers: { Authorization: "Bearer " + tok },
-    });
+    const resp = await _authFetch(API_BASE + "/media-token");
     if (resp.ok) {
       const data = await resp.json();
       if (data && data.token) _mediaToken = data.token;
@@ -150,24 +185,27 @@ function showToast(text) {
 }
 
 async function get(endpoint, query, signal) {
-  const tok = await _ensureToken();
   if (!_mediaToken) await _refreshMediaToken();
   const qs = query && Object.keys(query).length ? "?" + new URLSearchParams(query) : "";
-  const headers = tok ? { Authorization: "Bearer " + tok } : {};
-  const response = await fetch(API_BASE + "/" + endpoint + qs, { signal, headers });
+  const response = await _authFetch(API_BASE + "/" + endpoint + qs, { signal });
   if (!response.ok) throw new Error("Could not load " + endpoint);
   return response.json();
 }
 
 async function post(endpoint, payload) {
-  const tok = await _ensureToken();
-  const headers = { "Content-Type": "application/json" };
-  if (tok) headers.Authorization = "Bearer " + tok;
-  const response = await fetch(API_BASE + "/" + endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-  });
+  let response;
+  try {
+    response = await _authFetch(API_BASE + "/" + endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    if (err instanceof AuthUnavailableError) {
+      return { ok: false, status: 401, data: { message: "로그인 정보를 받지 못했어요. 페이지를 새로고침해 주세요.", error: "auth_unavailable" } };
+    }
+    throw err;
+  }
   const data = await response.json().catch(() => ({}));
   return { ok: response.ok, status: response.status, data };
 }

@@ -204,3 +204,42 @@ def test_archive_service_safe_path_and_roundtrip(tmp_path: Path) -> None:
     with zipfile.ZipFile(io.BytesIO(buf), "r") as zf:
         assert zf.namelist() == ["photo1.jpg"]
         assert zf.read("photo1.jpg") == b"\xff\xd8\xff\xe0TESTJPG"
+
+
+def test_class_notices_fetched_per_class(tmp_path: Path) -> None:
+    """Issue #14: class-targeted notices need ``cls``; center-wide list stays too."""
+    from collections import defaultdict
+
+    archive_mod = _load_pkg_module("archive")
+    calls: list[tuple[str, dict]] = []
+
+    class FakeClient:
+        last_count = None
+
+        def items(self, path, *, alternate="", **params):
+            calls.append((path, params))
+            return iter(())
+
+    children = [
+        {"id": 1, "name": "a", "enrollment": [{"center": 10, "belong_to_class": 100}]},
+        {"id": 2, "name": "b", "enrollment": [{"center": 10, "belong_to_class": 200}]},
+    ]
+    options = defaultdict(bool, include_notices=True)
+    import threading
+
+    archive_mod.Archive(FakeClient(), tmp_path, threading.Event()).run(children, options)
+
+    notice_calls = [p for path, p in calls if path.endswith("/centers/10/notices/")]
+    assert {} in notice_calls  # center-wide notices are still fetched
+    assert sorted(p.get("cls") for p in notice_calls if "cls" in p) == ["100", "200"]
+
+
+def test_viewer_never_sends_unauthenticated_api_requests() -> None:
+    """Issue #15: no request without a token, and the panel refreshes expiring tokens."""
+    viewer = (CC / "frontend" / "assets" / "viewer.js").read_text(encoding="utf-8")
+    panel = (CC / "frontend" / "js" / "panel.js").read_text(encoding="utf-8")
+    assert viewer.count("fetch(") == 1  # only inside _authFetch
+    assert "AuthUnavailableError" in viewer
+    assert "refreshAccessToken" in panel
+    assert "visibilitychange" in panel
+    assert "clearInterval" in panel
